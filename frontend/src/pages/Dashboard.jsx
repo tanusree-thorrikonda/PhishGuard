@@ -17,9 +17,8 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { getScanStats, getScanHistory } from "../services/api";
-import "./Dashboard.css";
 
-const COLORS = ["#22c55e", "#f59e0b", "#ef4444"];
+const COLORS = ["#10b981", "#f59e0b", "#ef4444"];
 
 export default function Dashboard() {
   const [stats, setStats] = useState({
@@ -33,10 +32,33 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const loadDashboardData = async () => {
+  useEffect(() => {
+    let active = true;
+
+    Promise.all([getScanStats(), getScanHistory()])
+      .then(([statsData, historyData]) => {
+        if (!active) return;
+        setStats(statsData);
+        setRecentScans(historyData.scans || []);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err.response?.data?.error || "Failed to load dashboard metrics from backend.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleRefresh = async () => {
+    setLoading(true);
+    setError("");
     try {
-      setLoading(true);
-      setError("");
       const [statsData, historyData] = await Promise.all([
         getScanStats(),
         getScanHistory(),
@@ -50,34 +72,30 @@ export default function Dashboard() {
     }
   };
 
-  useEffect(() => {
-    loadDashboardData();
-  }, []);
-
   const statCards = [
     {
       title: "Total URLs Scanned",
       value: stats.total_scans,
       icon: Search,
-      color: "blue",
+      iconClass: "bg-sky-500/15 text-sky-400 border border-sky-500/30",
     },
     {
       title: "Low Risk",
       value: stats.low_risk,
       icon: ShieldCheck,
-      color: "green",
+      iconClass: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
     },
     {
       title: "Suspicious",
       value: stats.suspicious,
       icon: AlertTriangle,
-      color: "orange",
+      iconClass: "bg-amber-500/15 text-amber-400 border border-amber-500/30",
     },
     {
       title: "High Risk",
       value: stats.high_risk,
       icon: ShieldAlert,
-      color: "red",
+      iconClass: "bg-red-500/15 text-red-400 border border-red-500/30",
     },
   ];
 
@@ -90,56 +108,70 @@ export default function Dashboard() {
   const hasData = stats.total_scans > 0;
 
   return (
-    <div className="dashboard">
-      <header className="dashboard-header">
+    <div className="space-y-6">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1>PhishGuard Dashboard</h1>
-          <p>Real-time security analytics and live database metrics</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">PhishGuard Dashboard</h1>
+          <p className="text-slate-400 text-sm mt-1">
+            Real-time security analytics and live database metrics
+          </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 self-start sm:self-auto">
           <button
-            onClick={loadDashboardData}
+            type="button"
+            onClick={handleRefresh}
             disabled={loading}
-            className="flex items-center gap-2 text-sm bg-white border border-slate-200 px-3 py-2 rounded-lg hover:bg-slate-50 transition cursor-pointer"
+            className="inline-flex items-center gap-2 text-sm bg-slate-900 border border-slate-700 text-slate-200 px-3.5 py-2 rounded-lg hover:bg-slate-800 disabled:opacity-50 transition cursor-pointer"
             title="Refresh statistics"
           >
-            <RefreshCw className={`w-4 h-4 text-slate-600 ${loading ? "animate-spin" : ""}`} />
-            <span className="text-slate-700 font-medium">Refresh</span>
+            <RefreshCw className={`w-4 h-4 text-emerald-400 ${loading ? "animate-spin" : ""}`} />
+            <span className="font-medium">Refresh</span>
           </button>
-          <div className="dashboard-logo">
-            <ShieldCheck size={28} />
-            <span>PhishGuard</span>
+          <div className="hidden sm:flex items-center gap-2 text-emerald-400 font-semibold text-sm bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 rounded-lg">
+            <ShieldCheck className="w-4 h-4" />
+            <span>Live Metrics</span>
           </div>
         </div>
       </header>
 
       {error && (
-        <div className="mb-6 p-4 rounded-lg bg-red-100 border border-red-300 text-red-700 text-sm">
+        <div className="p-4 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-sm">
           {error}
         </div>
       )}
 
-      <section className="stats-grid">
-        {statCards.map((item, index) => {
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {statCards.map((item) => {
           const Icon = item.icon;
           return (
-            <div className="stat-card" key={index}>
-              <div className={`stat-icon ${item.color}`}>
-                <Icon size={25} />
+            <div
+              key={item.title}
+              className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex items-center gap-4 shadow-sm"
+            >
+              <div className={`p-3 rounded-lg shrink-0 ${item.iconClass}`}>
+                <Icon className="w-6 h-6" />
               </div>
-              <div>
-                <p>{item.title}</p>
-                <h2>{loading ? "..." : item.value}</h2>
+              <div className="min-w-0">
+                <p className="text-xs uppercase tracking-wider text-slate-400">{item.title}</p>
+                <p className="text-2xl font-extrabold text-white mt-0.5">
+                  {loading ? "..." : item.value}
+                </p>
               </div>
             </div>
           );
         })}
       </section>
 
-      <section className="dashboard-content">
-        <div className="chart-card">
-          <h2>Risk Distribution</h2>
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 sm:p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-white">Risk Distribution</h2>
+            <span className="text-xs text-slate-400">
+              Avg Score: <strong className="text-slate-200">{stats.average_risk_score}/100</strong>
+            </span>
+          </div>
+
           {hasData ? (
             <ResponsiveContainer width="100%" height={280}>
               <PieChart>
@@ -149,30 +181,37 @@ export default function Dashboard() {
                   nameKey="name"
                   cx="50%"
                   cy="50%"
-                  outerRadius={95}
+                  outerRadius={90}
                   label={({ name, value }) => (value > 0 ? `${name}: ${value}` : "")}
                 >
                   {riskData.map((entry, index) => (
                     <Cell key={entry.name} fill={COLORS[index]} />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#0f172a",
+                    borderColor: "#334155",
+                    borderRadius: "0.5rem",
+                    color: "#f8fafc",
+                  }}
+                />
               </PieChart>
             </ResponsiveContainer>
           ) : (
             <div className="flex flex-col items-center justify-center h-64 text-slate-400 text-sm">
               <p>No URL scan data in database yet.</p>
-              <Link to="/" className="text-blue-600 hover:underline mt-2">
+              <Link to="/" className="text-emerald-400 hover:underline mt-2">
                 Scan your first URL &rarr;
               </Link>
             </div>
           )}
         </div>
 
-        <div className="recent-card">
-          <div className="flex justify-between items-center mb-3">
-            <h2>Recent Scan Activity</h2>
-            <Link to="/history" className="text-xs text-blue-600 hover:underline">
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 sm:p-6">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-lg font-semibold text-white">Recent Scan Activity</h2>
+            <Link to="/history" className="text-xs font-medium text-emerald-400 hover:text-emerald-300">
               View all history &rarr;
             </Link>
           </div>
@@ -182,34 +221,53 @@ export default function Dashboard() {
               <p>No recent scans to display.</p>
             </div>
           ) : (
-            recentScans.slice(0, 5).map((scan) => (
-              <div className="scan-item" key={scan.scan_id}>
-                <div className="min-w-0 pr-2">
-                  <p className="scan-url truncate">{scan.url}</p>
-                  <span className={`status ${scan.status.toLowerCase().replace(" ", "-")}`}>
-                    {scan.status}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <strong>{scan.risk_score}/100</strong>
-                  <Link
-                    to={`/scan/${scan.scan_id}`}
-                    className="text-slate-400 hover:text-blue-600 transition"
-                    title="View Scan Report"
+            <div className="divide-y divide-slate-800">
+              {recentScans.slice(0, 5).map((scan) => {
+                const statusColor =
+                  scan.status === "High Risk"
+                    ? "text-red-400"
+                    : scan.status === "Suspicious"
+                    ? "text-amber-400"
+                    : "text-emerald-400";
+
+                return (
+                  <div
+                    key={scan.scan_id}
+                    className="py-3.5 flex items-center justify-between gap-3"
                   >
-                    <ArrowRight size={16} />
-                  </Link>
-                </div>
-              </div>
-            ))
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs sm:text-sm text-slate-200 truncate">
+                        {scan.url}
+                      </p>
+                      <span className={`text-xs font-semibold ${statusColor}`}>
+                        {scan.status}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="text-sm font-bold text-slate-200">
+                        {scan.risk_score}/100
+                      </span>
+                      <Link
+                        to={`/scan/${scan.scan_id}`}
+                        className="text-slate-400 hover:text-emerald-400 transition"
+                        title="View Scan Report"
+                      >
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       </section>
 
-      <footer className="dashboard-footer">
-        <Activity size={18} />
+      <div className="flex items-center gap-2 text-xs text-slate-500 pt-2">
+        <Activity className="w-4 h-4 text-emerald-400" />
         <span>PhishGuard Security Monitoring System • SQLite Live Connection</span>
-      </footer>
+      </div>
     </div>
   );
 }

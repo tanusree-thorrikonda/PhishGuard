@@ -6,23 +6,34 @@ import ScanResultCard from "../components/ScanResultCard";
 
 export default function ScanReport() {
   const { id } = useParams();
-  const [report, setReport] = useState(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState({ loadedId: null, report: null, error: "" });
 
   useEffect(() => {
-    const loadReport = async () => {
-      try {
-        const data = await getScanById(id);
-        setReport(data);
-      } catch (err) {
-        setError(err.response?.data?.error || "Unable to load scan report.");
-      } finally {
-        setLoading(false);
-      }
+    let active = true;
+
+    getScanById(id)
+      .then((data) => {
+        if (active) {
+          setState({ loadedId: id, report: data, error: "" });
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setState({
+            loadedId: id,
+            report: null,
+            error: err.response?.data?.error || "Unable to load scan report.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
     };
-    loadReport();
   }, [id]);
+
+  const loading = state.loadedId !== id;
+  const { report, error } = state;
 
   if (loading) {
     return <div className="text-slate-400 text-center py-12 text-sm sm:text-base">Loading detailed scan report...</div>;
