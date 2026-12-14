@@ -134,6 +134,3 @@ Open the local frontend URL displayed in your terminal.
 | GET | `/api/history` | Retrieve previous scan records |
 | GET | `/api/stats` | Retrieve dashboard statistics |
 
-## 📸 Application Screenshots
-
-Add your actual application screenshots inside the `screens
