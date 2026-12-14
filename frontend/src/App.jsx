@@ -1,11 +1,11 @@
-﻿import { Routes, Route, Link } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import ScanReport from "./pages/ScanReport";
 import Dashboard from "./pages/Dashboard";
 import History from "./pages/History";
-
+import PageNotFound from "./pages/NotFound";
 
 export default function App() {
   return (
